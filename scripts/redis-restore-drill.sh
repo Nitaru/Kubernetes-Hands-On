@@ -7,6 +7,8 @@ set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 
 NS=shop
+# Restore with the same Redis version that wrote the data (read from the running StatefulSet, not pinned here).
+REDIS_IMAGE=$(kubectl -n $NS get statefulset shop-redis -o jsonpath='{.spec.template.spec.containers[0].image}')
 PVC=data-shop-redis-0
 DATE=${BACKUP_DATE:-$(date +%F)}
 DIR=docs/backup-results/$DATE-redis-rdb
@@ -95,7 +97,7 @@ spec:
   securityContext: { runAsNonRoot: true, runAsUser: 999, runAsGroup: 999, fsGroup: 999, seccompProfile: { type: RuntimeDefault } }
   containers:
     - name: redis
-      image: redis:7.4-alpine
+      image: $REDIS_IMAGE
       # waits for the dump to arrive, then loads it with append-only OFF (with it on, Redis ignores an RDB and starts empty)
       command: ["sh", "-c", "while [ ! -f /data/dump.rdb ]; do sleep 1; done; exec redis-server --requirepass \"\$REDIS_PASSWORD\" --appendonly no --dir /data --dbfilename dump.rdb"]
       env:
