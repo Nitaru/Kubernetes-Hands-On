@@ -81,6 +81,27 @@ make demo-policy     # apply good and bad manifests; the API server refuses the 
 make demo-gitops     # undo hand-made drift, then change the cluster the GitOps way: commit, push, sync, revert
 ```
 
+### What it looks like
+
+Taken on 2026-11-29 on the GitOps install, during `make chaos-redisalert` (Redis gone for 3 minutes under load) and a hand-deleted
+NetworkPolicy.
+
+**The SLO dashboard during the Redis outage.** Orders fail with 503 (orange) while product browsing keeps answering (red), which is the
+postmortem fix at work; the error ratio climbs past 15% and the burn rate crosses the 14.4x paging line. The "selected range" figures at the
+top are skewed by the lab having had traffic for only a few minutes of that window.
+
+![Grafana: Shop API SLO dashboard during a Redis outage](docs/img/grafana-slo-during-redis-outage.jpg)
+
+**The alert that names the cause.** `ShopRedisDown` firing, value 2 (both API pods lost Redis), about 1 minute 40 seconds after it started.
+Nothing receives it: Alertmanager has no receiver configured in this lab.
+
+![Prometheus: ShopRedisDown firing](docs/img/alert-redis-down-firing.jpg)
+
+**Argo CD undoing a change made by hand.** `kubectl delete networkpolicy default-deny`, then Argo CD's events: Synced to OutOfSync, an
+automated sync, and back to Synced, all within the same minute (the policy's new creation time matched the deletion to the second).
+
+![Argo CD: drift detected and reverted by an automated sync](docs/img/argocd-self-heal-events.jpg)
+
 The network policy demo includes a control target (an unprotected service that must answer) so
 "blocked" cannot be a broken probe, and was verified both ways: policies off means reachable,
 policies on means blocked.
