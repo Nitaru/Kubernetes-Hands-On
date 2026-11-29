@@ -9,6 +9,7 @@ cd "$(dirname "$0")/.." || exit 1
 NS=shop
 # Restore with the same Redis version that wrote the data (read from the running StatefulSet, not pinned here).
 REDIS_IMAGE=$(kubectl -n $NS get statefulset shop-redis -o jsonpath='{.spec.template.spec.containers[0].image}')
+echo "  restoring with $REDIS_IMAGE (the image the StatefulSet runs)"
 PVC=data-shop-redis-0
 DATE=${BACKUP_DATE:-$(date +%F)}
 DIR=docs/backup-results/$DATE-redis-rdb

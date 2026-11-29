@@ -152,6 +152,10 @@ answering throughout. The first approach, Velero, did **not** work on kind: it r
 cannot read the `hostPath` volumes kind's default storage creates (`make backup-drill` now fails loudly on that). Not covered: an off-cluster copy of the
 dump, real data sizes, or anything other than Redis.
 
+**Upgrading Redis 7.4 to 8.12** ([docs/redis-upgrade.md](docs/redis-upgrade.md)) kept every value and passed the drill on 8.12, but it is
+**one-way**: 7.4 cannot read what 8.12 writes (`Can't handle RDB format version 17`) and crash-loops. Reverting the commit did not
+fix it either, because a StatefulSet does not replace a pod that never became Ready; deleting that pod did, with the data intact.
+
 ## Things that went wrong, and what they taught me
 
 - **kind's default CNI ignores NetworkPolicies.** Policies apply without error and do nothing.
