@@ -1,0 +1,6 @@
+# Written by .github/workflows/image.yml. Deploys the image CI built and signed instead of the local one:
+#   helm upgrade --install shop charts/shop -f charts/shop/values-ghcr.yaml
+image:
+  repository: ghcr.io/nitaru/shop-api
+  tag: "7b45823ec2678dc27f4d53f64b7e382ad6c7b0ff"
+  pullPolicy: IfNotPresent
