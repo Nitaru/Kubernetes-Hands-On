@@ -1,0 +1,6 @@
+next_id=119
+by_product.headset=15
+by_product.keyboard=54
+by_product.monitor=14
+by_product.mouse=36
+revenue=12093
