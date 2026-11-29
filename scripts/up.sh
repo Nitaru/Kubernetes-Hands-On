@@ -23,6 +23,16 @@ GITOPS_REPO=${GITOPS_REPO:-}                  # empty = use the in-cluster Git s
 GITOPS_REVISION=${GITOPS_REVISION:-main}
 LOCAL_GIT=git://git-server.gitops.svc.cluster.local/shop.git
 
+preload() {   # preload <image>: every kind node pulls it itself, retrying a slow or throttled registry with backoff
+  local node i
+  for node in $(kind get nodes --name "$CLUSTER"); do
+    for i in 1 2 3 4 5; do
+      docker exec "$node" crictl pull "$1" >/dev/null 2>&1 && break
+      [[ $i == 5 ]] && { echo "  $node could not pull $1, the kubelet will keep trying" >&2; break; }
+      echo "  $node: pull of $1 failed (attempt $i of 5), retrying in $((i * 10)) s"; sleep $((i * 10))
+    done
+  done
+}
 say() { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
 
 if kind get clusters 2>/dev/null | grep -qx "$CLUSTER"; then
@@ -87,6 +97,13 @@ if [[ $GITOPS == 1 ]]; then
   helm upgrade --install external-secrets external-secrets/external-secrets --version "$ESO_CHART" \
     -n external-secrets --create-namespace -f platform/external-secrets-values.yaml --wait --timeout 6m
   kubectl wait --for=condition=Established crd/externalsecrets.external-secrets.io crd/passwords.generators.external-secrets.io --timeout=120s
+  # Argo CD's Redis comes from ecr-public.aws.com, which throttles anonymous pulls: in CI it sat in ImagePullBackOff for the
+  # whole 8-minute wait twice on 2026-11-28. Pull the chart's images into every node first, retrying quickly, so the
+  # kubelet's slow backoff never starts (the chart uses imagePullPolicy IfNotPresent).
+  say "Preloading Argo CD's images into the cluster"
+  for img in $(helm template argocd argo/argo-cd --version "$ARGOCD_CHART" -f platform/argocd-values.yaml | awk '$1 == "image:" {print $2}' | sort -u); do
+    preload "$img"
+  done
   say "Installing Argo CD"
   helm upgrade --install argocd argo/argo-cd --version "$ARGOCD_CHART" \
     -n argocd --create-namespace -f platform/argocd-values.yaml --wait --timeout 8m
